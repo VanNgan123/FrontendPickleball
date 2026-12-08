@@ -1,25 +1,59 @@
-# Logs
-logs
+# ─── BÍ MẬT — TUYỆT ĐỐI KHÔNG COMMIT ────────────────────────────────────
+# Chặn mọi biến thể .env ở MỌI thư mục con, chỉ chừa file mẫu.
+# Lưu ý: .gitignore cũ của mobile chỉ chặn ".env*.local" nên file .env
+# của mobile từng có nguy cơ bị commit. Dòng dưới vá lỗ hổng đó.
+.env
+.env.*
+!.env.example
+
+# Bản sao lưu
+*.bak
+*.bak-*
+*.backup
+*~
+
+# Khóa ký ứng dụng di động và chứng chỉ
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+
+# ─── PHỤ THUỘC (cài lại bằng npm install) ───────────────────────────────
+node_modules/
+
+# ─── SINH RA KHI BUILD ──────────────────────────────────────────────────
+dist/
+dist-ssr/
+build/
+web-build/
+.expo/
+expo-env.d.ts
+*.tsbuildinfo
+*.local
+
+# Thư mục native do Expo sinh ra
+/android/
+/ios/
+mobile_pickleball/android/
+mobile_pickleball/ios/
+
+# Thư mục kiểm thử tạm của mobile
+.codex-validation*/
+mobile_pickleball/.codex-validation*/
+
+# ─── NHẬT KÝ ────────────────────────────────────────────────────────────
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
+# ─── HỆ ĐIỀU HÀNH / TRÌNH SOẠN THẢO ─────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-.env

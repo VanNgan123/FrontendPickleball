@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "Bạch Đằng Pickleball",
+    "slug": "bach-dang-pickleball",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/brand/app-icon.png",
+    "scheme": "bachdangpickleball",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/brand/app-icon.png",
+      "bundleIdentifier": "com.vanngan.bachdangpickleball",
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#062A45",
+        "foregroundImage": "./assets/brand/app-icon-foreground.png"
+      },
+      "package": "com.vanngan.bachdangpickleball",
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "server",
+      "favicon": "./assets/brand/app-icon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#062A45",
+          "image": "./assets/brand/app-icon-foreground.png",
+          "imageWidth": 180
+        }
+      ],
+      "expo-secure-store",
+      "expo-image",
+      "expo-notifications",
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cho phép Bạch Đằng Pickleball truy cập ảnh để cập nhật ảnh đại diện và ảnh đánh giá sản phẩm.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
