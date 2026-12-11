@@ -783,9 +783,12 @@ const ChatWidget = () => {
                     <Typography variant="subtitle2" fontWeight={700}>
                       {chatMessage.confirmation.title}
                     </Typography>
-                    <Typography variant="body2" sx={{ mt: 0.5, whiteSpace: "pre-wrap" }}>
-                      {chatMessage.confirmation.message}
-                    </Typography>
+                    {/* Bong bong chat da hien dung cau nay; chi lap lai khi noi dung khac */}
+                    {chatMessage.confirmation.message.trim() !== chatMessage.content.trim() && (
+                      <Typography variant="body2" sx={{ mt: 0.5, whiteSpace: "pre-wrap" }}>
+                        {chatMessage.confirmation.message}
+                      </Typography>
+                    )}
                     {!!chatMessage.confirmation.size_options?.length && (
                       <Stack direction="row" useFlexGap flexWrap="wrap" spacing={0.75} sx={{ mt: 1 }}>
                         {chatMessage.confirmation.size_options.map((size) => (
