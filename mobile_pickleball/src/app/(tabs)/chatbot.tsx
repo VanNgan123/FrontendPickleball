@@ -49,6 +49,9 @@ export default function ChatbotScreen() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  // Chu dang chay tu Agent (SSE). Chi de hien thi tam; tin nhan that van them sau khi co ket qua cuoi.
+  const [streamText, setStreamText] = useState('');
+  const [streamStatus, setStreamStatus] = useState('');
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const [ready, setReady] = useState(false);
   const [config, setConfig] = useState<PublicConfig>({ enabled: true, mode: 'ai' });
@@ -102,8 +105,13 @@ export default function ChatbotScreen() {
     }
 
     setSending(true);
+    setStreamText('');
+    setStreamStatus('');
     try {
-      const response = await agentApi.chat(agentMessage, sessionId);
+      const response = await agentApi.chatStream(agentMessage, sessionId, {
+        onStatus: setStreamStatus,
+        onToken: (text) => setStreamText((current) => current + text),
+      });
       setSessionId(response.session_id);
       appendMessage({
         id: `assistant-${messages.length}`,
@@ -123,6 +131,8 @@ export default function ChatbotScreen() {
       });
     } finally {
       setSending(false);
+      setStreamText('');
+      setStreamStatus('');
     }
   };
 
@@ -257,7 +267,10 @@ export default function ChatbotScreen() {
               {!!message.confirmation && (
                 <View style={styles.confirmationCard}>
                   <Text style={styles.confirmationTitle}>{message.confirmation.title}</Text>
-                  <Text style={styles.confirmationMessage}>{message.confirmation.message}</Text>
+                  {/* Bong bong chat da hien dung cau nay; chi lap lai khi noi dung khac */}
+                  {message.confirmation.message.trim() !== message.text.trim() && (
+                    <Text style={styles.confirmationMessage}>{message.confirmation.message}</Text>
+                  )}
                   {!!message.confirmation.size_options?.length && (
                     <View style={styles.sizeWrap}>
                       {message.confirmation.size_options.map((size) => {
@@ -335,7 +348,15 @@ export default function ChatbotScreen() {
         {sending && (
           <View style={styles.typingRow}>
             <View style={styles.smallBot}><Text style={styles.smallBotText}>✦</Text></View>
-            <View style={styles.typing}><ActivityIndicator size="small" color={Brand.teal} /><Text style={styles.typingText}>Đang tìm thông tin phù hợp...</Text></View>
+            {streamText ? (
+              <View style={styles.messageContent}>
+                <View style={[styles.bubble, styles.assistantBubble]}>
+                  <FormattedMessage text={streamText} user={false} />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.typing}><ActivityIndicator size="small" color={Brand.teal} /><Text style={styles.typingText}>{streamStatus || 'Đang tìm thông tin phù hợp...'}</Text></View>
+            )}
           </View>
         )}
         {messages.length <= 1 && (

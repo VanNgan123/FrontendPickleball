@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import Constants from 'expo-constants';
+import { fetch as expoFetch } from 'expo/fetch';
 import { Platform } from 'react-native';
 
 import { authStorage } from './auth-storage';
@@ -96,6 +97,24 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+export interface AgentStreamHandlers {
+  onStatus?: (message: string) => void;
+  onToken?: (text: string) => void;
+}
+
+const AGENT_TIMEOUT_MS = 180000;
+
+// fetch mac dinh cua React Native khong doc duoc body dang luong; expo/fetch thi co.
+// Kiem tra truoc khi gui de khong bao gio gui mot tin nhan hai lan.
+const canStream = () => typeof TextDecoder !== 'undefined' && typeof expoFetch === 'function';
+
+type AgentStreamEvent = {
+  type: string;
+  message?: string;
+  text?: string;
+  payload?: AgentChatResponse;
+};
+
 const SESSION_KEY = 'pickleball.chat.session';
 const MESSAGES_KEY = 'pickleball.chat.messages';
 
@@ -112,6 +131,87 @@ export const agentApi = {
       { headers: await headers(), timeout: 180000 },
     );
     return response.data;
+  },
+  /**
+   * Giong chat() nhung nhan chu theo luong (SSE) de hien thi som.
+   * Ket qua tra ve cung cau truc voi chat(). Thiet bi khong ho tro doc luong
+   * thi dung chat() ngay tu dau, khong thu lai sau khi da gui.
+   */
+  async chatStream(message: string, sessionId: string | null | undefined, handlers: AgentStreamHandlers = {}) {
+    if (!canStream()) return agentApi.chat(message, sessionId);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), AGENT_TIMEOUT_MS);
+    try {
+      let response: Awaited<ReturnType<typeof expoFetch>>;
+      try {
+        response = await expoFetch(`${AGENT_BASE_URL}/agent/chat/stream`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+            ...((await headers()) ?? {}),
+          },
+          body: JSON.stringify({ message, session_id: sessionId || undefined }),
+          signal: controller.signal,
+        });
+      } catch {
+        throw new Error(
+          controller.signal.aborted
+            ? 'Trợ lý đang xử lý chậm hơn dự kiến. Vui lòng thử lại.'
+            : `Không thể kết nối trợ lý tại ${AGENT_BASE_URL}`,
+        );
+      }
+
+      if (!response.ok || !response.body) {
+        let detail = 'Không thể kết nối với trợ lý.';
+        try {
+          const body = (await response.json()) as { detail?: string };
+          if (typeof body.detail === 'string' && body.detail.trim()) detail = body.detail;
+        } catch {
+          // Giu thong bao mac dinh.
+        }
+        throw new Error(detail);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let finalResult: AgentChatResponse | null = null;
+
+      const processBlock = (block: string) => {
+        const data = block
+          .split('\n')
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trimStart())
+          .join('\n');
+        if (!data) return; // dong keep-alive
+        const event = JSON.parse(data) as AgentStreamEvent;
+        if (event.type === 'status' && event.message) handlers.onStatus?.(event.message);
+        if (event.type === 'token' && event.text) handlers.onToken?.(event.text);
+        if (event.type === 'result' && event.payload) finalResult = event.payload;
+        if (event.type === 'error') throw new Error(event.message || 'Trợ lý không thể xử lý yêu cầu.');
+      };
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          buffer += decoder.decode(value, { stream: !done });
+          const blocks = buffer.replace(/\r\n/g, '\n').split('\n\n');
+          buffer = blocks.pop() ?? '';
+          blocks.forEach(processBlock);
+          if (done) break;
+        }
+      } catch (error) {
+        if (controller.signal.aborted) throw new Error('Trợ lý đang xử lý chậm hơn dự kiến. Vui lòng thử lại.');
+        throw error;
+      }
+      if (buffer.trim()) processBlock(buffer);
+      if (!finalResult) throw new Error('Kết nối với trợ lý bị ngắt trước khi có câu trả lời. Vui lòng thử lại.');
+      return finalResult as AgentChatResponse;
+    } finally {
+      clearTimeout(timer);
+    }
   },
   async previewCheckout(payload: AgentCheckoutPreviewPayload) {
     const response = await axios.post<AgentChatResponse>(
